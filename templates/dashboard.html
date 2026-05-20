@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Inventory <span>Dashboard</span>{% endblock %}
+{% block page_sub %}Welcome back, {{ session.user }}! Here is your pharmacy overview.{% endblock %}
+{% block topbar_actions %}
+<a href="/export" class="btn btn-outline">&#8595; Export CSV</a>
+<a href="/inventory" class="btn btn-primary">+ Add Medicine</a>
+{% endblock %}
+{% block content %}
+
+<div class="stats-row">
+  <div class="stat-card blue"><div class="stat-icon blue">&#128138;</div><div><div class="stat-value">{{ medicines|length }}</div><div class="stat-label">Total Medicines</div></div></div>
+  <div class="stat-card teal"><div class="stat-icon teal">&#127978;</div><div><div class="stat-value">4</div><div class="stat-label">Active Branches</div></div></div>
+  <div class="stat-card red"><div class="stat-icon red">&#9888;&#65039;</div><div><div class="stat-value">{{ low_stock }}</div><div class="stat-label">Low Stock Items</div></div></div>
+  <div class="stat-card amber"><div class="stat-icon amber">&#9200;</div><div><div class="stat-value">{{ expiring_soon }}</div><div class="stat-label">Expiring Soon</div></div></div>
+</div>
+
+{% if expiring_soon > 0 %}
+<div class="expiry-banner">&#9200; <strong>{{ expiring_soon }} medicine(s)</strong> expiring within 30 days &mdash; please take action immediately!</div>
+{% endif %}
+
+<div class="two-col">
+  <div>
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title">Recent Inventory</div><a href="/inventory" class="panel-action">View All &rarr;</a></div>
+      <div class="filter-row">
+        <button class="filter-chip active">All</button>
+        <button class="filter-chip">In Stock</button>
+        <button class="filter-chip">Low Stock</button>
+        <button class="filter-chip">Expiring</button>
+      </div>
+      <div class="table-wrap">
+        {% if medicines %}
+        <table>
+          <thead><tr><th>#</th><th>Medicine</th><th>Category</th><th>Qty</th><th>Expiry</th><th>Branch</th><th>Status</th></tr></thead>
+          <tbody>
+          {% for med in medicines[:8] %}
+          <tr {% if med[6] %}class="expiring-row"{% endif %}>
+            <td style="color:var(--text3);font-size:11px;">{{ med[0] }}</td>
+            <td><strong>{{ med[1] }}</strong></td>
+            <td>{{ med[2] }}</td>
+            <td>{{ med[3] }}</td>
+            <td style="font-family:monospace;font-size:12px;">{{ med[4] }}{% if med[6] %} <span style="color:var(--amber);font-size:10px;">&#9888;</span>{% endif %}</td>
+            <td>{{ med[5] }}</td>
+            <td>
+              {% if med[6] %}<span class="badge badge-amber">&#9200; Expiring</span>
+              {% elif med[3] < 20 %}<span class="badge badge-red">&#9888; Low Stock</span>
+              {% elif med[3] < 50 %}<span class="badge badge-purple">~ Moderate</span>
+              {% else %}<span class="badge badge-green">&#10003; In Stock</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div style="text-align:center;padding:40px;color:var(--text3);">No medicines yet. <a href="/inventory" style="color:var(--blue);">Add one now!</a></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title">&#128260; Branch Sync Status</div><a href="/branches" class="panel-action">View All</a></div>
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:8px;">
+        {% set bnames = ["Branch 1 - Main Store","Branch 2 - City Centre","Branch 3 - North Wing","Branch 4 - Hospital"] %}
+        {% set bcolors = ["#16a34a","#16a34a","#d97706","#16a34a"] %}
+        {% set bstatus = ["Live","Live","Syncing","Live"] %}
+        {% for i in range(4) %}
+        <div style="display:flex;align-items:center;gap:12px;padding:11px 13px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;">
+          <div style="width:9px;height:9px;border-radius:50%;background:{{ bcolors[i] }};flex-shrink:0;"></div>
+          <div style="font-size:13px;font-weight:600;flex:1;">{{ bnames[i] }}</div>
+          <div style="font-size:11px;color:var(--text3);font-family:monospace;">{{ medicines|length if i==0 else [876,654,1102][i-1] }} items</div>
+          <div style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:6px;{% if bstatus[i]=='Live' %}background:var(--green-lt);color:var(--green);{% else %}background:var(--amber-lt);color:var(--amber);{% endif %}">&#9679; {{ bstatus[i] }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:18px;">
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title">&#128276; Active Alerts</div><span class="panel-action">{{ low_stock + expiring_soon }} active</span></div>
+      <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
+        {% set ns = namespace(found=false) %}
+        {% for med in medicines %}
+          {% if med[3] < 20 %}{% set ns.found = true %}
+          <div class="alert-item danger"><span class="alert-icon">&#128308;</span><div><div class="alert-title">{{ med[1] }} critically low</div><div class="alert-sub">{{ med[3] }} units &middot; {{ med[5] }}</div></div></div>
+          {% endif %}
+          {% if med[6] %}{% set ns.found = true %}
+          <div class="alert-item warn"><span class="alert-icon">&#9200;</span><div><div class="alert-title">{{ med[1] }} expiring soon</div><div class="alert-sub">{{ med[4] }} &middot; {{ med[5] }}</div></div></div>
+          {% endif %}
+        {% endfor %}
+        {% if not ns.found %}<div style="text-align:center;padding:16px;color:var(--text3);font-size:13px;">&#10003; No active alerts</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><div><div class="panel-title">Quick Add Medicine</div><div class="panel-sub">Fast entry to inventory</div></div></div>
+      <div style="padding:16px;">
+        <form action="/add" method="POST">
+          <div class="form-group"><label class="form-label">Medicine Name</label><input class="form-input" type="text" name="name" placeholder="e.g. Amoxicillin 500mg" required/></div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">Category</label><select class="form-select" name="category"><option>Antibiotics</option><option>Analgesics</option><option>Vitamins</option><option>Antidiabetic</option><option>Antihistamine</option></select></div>
+            <div class="form-group"><label class="form-label">Quantity</label><input class="form-input" type="number" name="quantity" placeholder="0" min="0" required/></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">Expiry Date</label><input class="form-input" type="date" name="expiry" required/></div>
+            <div class="form-group"><label class="form-label">Branch</label><select class="form-select" name="branch"><option>Branch 1</option><option>Branch 2</option><option>Branch 3</option><option>Branch 4</option></select></div>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:10px;">&#128190; Save to Inventory</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
